@@ -158,7 +158,9 @@ const LIGHT = norm([-0.35, 0.55, 0.78]);
 
 const PTS = [], HAIR = [], CONN = [];
 const surfSamples = [];               
-function put(arr, p, c, v, seed, flag) { arr.push(p[0], p[1], p[2], c[0], c[1], c[2], v[0], v[1], v[2], seed, flag); }
+// Reveal order: each element gets a window [OB, OB+OR]; l (0..1) is the position inside it.
+let OB = 0, OR = 0;
+function put(arr, p, c, v, seed, flag, l = 0) { arr.push(p[0], p[1], p[2], c[0], c[1], c[2], v[0], v[1], v[2], seed, flag, OB + OR * clamp(l)); }
 
 function frame(center, axis) {
   const Z = norm(axis);
@@ -246,7 +248,7 @@ function addPetal(fr, o, mode, nPts, nHair) {
     let sh = (0.36 + 0.8 * diff) * (0.55 + 0.45 * smooth(0, 0.3, u)) * (0.84 + 0.3 * rand());
     if (rand() < 0.04) sh *= 1.5;                     // sparkle grains
     c = [Math.min(1, c[0] * sh), Math.min(1, c[1] * sh), Math.min(1, c[2] * sh)];
-    put(PTS, W, c, [0, 0, 0], rand(), 0);
+    put(PTS, W, c, [0, 0, 0], rand(), 0, u);
     if (i % 14 === 0) surfSamples.push(W);
   }
   for (let i = 0; i < nHair; i++) {
@@ -259,7 +261,7 @@ function addPetal(fr, o, mode, nPts, nHair) {
     const base = mode === 'leaf' ? [0.45, 0.6, 0.3] : mode === 'wilt' ? [0.95, 0.88, 0.6] : [0.97, 0.8, 0.86];
     const tip = mode === 'leaf' ? [0.7, 0.8, 0.55] : [1, 0.95, 0.96];
     const seed = rand();
-    put(HAIR, W, base, V, seed, 0); put(HAIR, W, tip, V, seed, 1);
+    put(HAIR, W, base, V, seed, 0, u); put(HAIR, W, tip, V, seed, 1, u);
   }
 }
 
@@ -285,7 +287,7 @@ function addStamens(fr, L) {
       const t = rand(), p = at(t), j = 0.007 * L;
       const c = pist ? [0.72, 0.8, 0.42] : mix3([0.80, 0.86, 0.36], [0.97, 0.80, 0.2], t);
       const sh = rnd(0.7, 1.15);
-      put(PTS, fr.pt([p[0] + rnd(-j, j), p[1] + rnd(-j, j), p[2] + rnd(-j, j)]), c.map(x => Math.min(1, x * sh)), [0, 0, 0], rand(), 0);
+      put(PTS, fr.pt([p[0] + rnd(-j, j), p[1] + rnd(-j, j), p[2] + rnd(-j, j)]), c.map(x => Math.min(1, x * sh)), [0, 0, 0], rand(), 0, t * 0.9);
     }
     const tip = at(1), t0 = at(0.96), ax = norm([tip[0] - t0[0], tip[1] - t0[1], tip[2] - t0[2]]);
     const side = norm(cross(ax, [ca, sa, 0.3]));
@@ -294,19 +296,22 @@ function addStamens(fr, L) {
       const along = pist ? ax : side, o2 = cross(along, pist ? side : ax), hl = (pist ? 0.02 : 0.075) * L;
       const p = [0, 1, 2].map(q => tip[q] + along[q] * s * hl + (o2[q] * Math.cos(th) + (pist ? side[q] : ax[q]) * Math.sin(th)) * rr);
       const c = pist ? [0.45, 0.5, 0.22] : mix3([0.55, 0.2, 0.05], [0.9, 0.5, 0.15], rand());
-      put(PTS, fr.pt(p), c, [0, 0, 0], rand(), 0);
+      put(PTS, fr.pt(p), c, [0, 0, 0], rand(), 0, 1);
     }
   }
 }
 
 function addLily(center, axis, L, opts = {}) {
   const fr = frame(center, axis), base = rnd(0, TAU), droop = !!opts.wilt;
+  const ob = OB;
   const n = opts.n || 15000;
   for (let k = 0; k < 2; k++) for (let i = 0; i < 3; i++) {
     const az = base + i * TAU / 3 + (k ? TAU / 6 : 0) + rnd(-.12, .12);
     addPetal(fr, petalOpts(L, az, k === 1, droop), droop ? 'wilt' : 'lily', k ? n : n * 0.8 | 0, droop ? 400 : 700);
   }
+  OB = ob + 0.06; OR = 0.2;
   if (!droop) addStamens(fr, L);
+  OB = ob;
 }
 
 function addLeaf(origin, axis, az, L) {
@@ -324,11 +329,11 @@ function addBud(center, axis, L) {
     let c = mix3([0.28, 0.46, 0.14], [0.88, 0.84, 0.3], smooth(0.05, 0.55, s));
     if (rib < -0.75) c = mix3(c, [0.3, 0.4, 0.1], 0.6);
     const sh = (0.3 + 0.8 * Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2])) * rnd(0.85, 1.15);
-    put(PTS, p, c.map(x => Math.min(1, x * sh)), [0, 0, 0], rand(), 0);
+    put(PTS, p, c.map(x => Math.min(1, x * sh)), [0, 0, 0], rand(), 0, s);
     if (i % 14 === 0) surfSamples.push(p);
     if (i % 22 === 0) {
       const d = fr.dir(norm([Math.cos(th) + rnd(-.4, .4), Math.sin(th) + rnd(-.4, .4), rnd(-.3, .5)])).map(x => x * L * rnd(0.02, 0.05));
-      const seed = rand(); put(HAIR, p, [0.9, 0.88, 0.5], d, seed, 0); put(HAIR, p, [1, 1, 0.85], d, seed, 1);
+      const seed = rand(); put(HAIR, p, [0.9, 0.88, 0.5], d, seed, 0, s); put(HAIR, p, [1, 1, 0.85], d, seed, 1, s);
     }
   }
 }
@@ -340,7 +345,7 @@ function addStem(a, ctrl, b, rad) {
     const n = [Math.cos(th), 0, Math.sin(th)];
     const p = [c[0] + n[0] * rad, c[1], c[2] + n[2] * rad];
     const sh = (0.25 + 0.75 * Math.max(0, n[0] * LIGHT[0] + Math.abs(n[2]) * LIGHT[2])) * rnd(0.8, 1.15);
-    put(PTS, p, [0.22 * sh, 0.42 * sh, 0.13 * sh], [0, 0, 0], rand(), 0);
+    put(PTS, p, [0.22 * sh, 0.42 * sh, 0.13 * sh], [0, 0, 0], rand(), 0, 1 - t);
     if (i % 40 === 0) surfSamples.push(p);
   }
 }
@@ -354,18 +359,20 @@ function buildScene() {
   ];
   const wilt = { c: [0.78, -0.8, -0.1], a: [0.22, -0.95, 0.2], L: 0.95 };
   const bud = { c: [0.34, 1.2, -0.3], a: [0.25, 0.95, 0.15], L: 0.72 };
+  OB = 0; OR = 0.3;                                  // stems grow up from the root
   for (const f of [...F, wilt, bud]) {
     const ax = norm(f.a), back = [f.c[0] - ax[0] * 0.7, f.c[1] - ax[1] * 0.7 - 0.3, f.c[2] - ax[2] * 0.7];
     addStem(f.c, back, root, 0.032);
   }
-  addLeaf([0.05, 0.75, -0.3], [0.2, 0.9, 0.3], 0.3, 0.9);
-  addLeaf([0.1, -0.2, -0.3], [-0.1, 0.9, 0.3], 2.6, 0.85);
-  addLeaf([0.2, -0.5, -0.35], [0.5, 0.7, 0.3], 0.0, 0.95);
-  addLeaf([0.1, -1.4, -0.3], [-0.5, 0.6, 0.4], 3.3, 0.8);
-  addLeaf([0.55, 0.9, -0.4], [0.6, 0.6, 0.2], 0.4, 0.7);
-  addBud(bud.c, bud.a, bud.L);
-  addLily(wilt.c, wilt.a, wilt.L, { wilt: true, n: 9000 });
-  for (const f of F) addLily(f.c, f.a, f.L);
+  OR = 0.2;
+  OB = 0.30; addLeaf([0.05, 0.75, -0.3], [0.2, 0.9, 0.3], 0.3, 0.9);
+  OB = 0.18; addLeaf([0.1, -0.2, -0.3], [-0.1, 0.9, 0.3], 2.6, 0.85);
+  OB = 0.14; addLeaf([0.2, -0.5, -0.35], [0.5, 0.7, 0.3], 0.0, 0.95);
+  OB = 0.06; addLeaf([0.1, -1.4, -0.3], [-0.5, 0.6, 0.4], 3.3, 0.8);
+  OB = 0.32; addLeaf([0.55, 0.9, -0.4], [0.6, 0.6, 0.2], 0.4, 0.7);
+  OB = 0.36; OR = 0.22; addBud(bud.c, bud.a, bud.L);
+  OB = 0.40; OR = 0.26; addLily(wilt.c, wilt.a, wilt.L, { wilt: true, n: 9000 });
+  F.forEach((f, i) => { OB = [0.50, 0.44, 0.58][i]; OR = 0.3; addLily(f.c, f.a, f.L); });
 
   const bins = new Map(), bh = 0.022;
   surfSamples.forEach((p, i) => { const k = Math.floor(p[1] / bh); if (!bins.has(k)) bins.set(k, []); bins.get(k).push(i); });
@@ -377,16 +384,17 @@ function buildScene() {
     if (dx < 0.25 || dx > 1.3) continue;
     const z = Math.min(a[2], b[2]) - rnd(0.2, 0.5), g = rnd(0.3, 0.9);
     const col = [g, g * 0.95, g * 0.93];
-    put(CONN, [a[0], a[1], z], col, [0, 0, 0], rand(), 0);
-    put(CONN, [b[0], b[1], z], col, [0, 0, 0], rand(), 0);
+    OB = 0.78; OR = 0.22; const l = made / 6000;    // connecting threads drawn last, one by one
+    put(CONN, [a[0], a[1], z], col, [0, 0, 0], rand(), 0, l);
+    put(CONN, [b[0], b[1], z], col, [0, 0, 0], rand(), 0, l);
     made++;
   }
 }
 buildScene();
 
 const VS = `
-attribute vec3 aPos, aCol, aVec; attribute vec2 aSF;
-uniform mat3 uR; uniform float uT, uF, uAsp, uPs, uAlpha, uBias, uHair;
+attribute vec3 aPos, aCol, aVec; attribute vec2 aSF; attribute float aOrd;
+uniform mat3 uR; uniform float uT, uF, uAsp, uPs, uAlpha, uBias, uHair, uRev;
 varying vec4 vC;
 vec3 flow(vec3 p, float t){
   return vec3(
@@ -396,6 +404,9 @@ vec3 flow(vec3 p, float t){
 }
 void main(){
   float s = aSF.x, tip = aSF.y;
+  float d = uRev - aOrd;
+  if (d < 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; vC = vec4(0.0); return; }
+  float front = 1.0 - smoothstep(0.0, 0.05, d);              // glowing drawing edge
   vec3 p = aPos;
   p += 0.045 * flow(p, uT);                                   // slow breathing wobble
   p += 0.012 * flow(p*3.7 + 4.0, uT*1.9);                     // finer ripple over the surface
@@ -406,25 +417,26 @@ void main(){
   vec3 q = uR * p;
   float w = 6.0 - q.z;
   gl_Position = vec4(q.x*uF/uAsp, (q.y + 0.22)*uF, (-q.z*0.15 - uBias)*w, w);
-  gl_PointSize = uPs * 6.0 / w;
-  vC = vec4(aCol, uAlpha * (1.0 - 0.45*tip));
+  gl_PointSize = uPs * 6.0 / w * (1.0 + 0.9*front);
+  vC = vec4(mix(aCol, vec3(1.0, 0.86, 0.9), 0.75*front), uAlpha * (1.0 - 0.45*tip) * (0.35 + 0.65*smoothstep(0.0, 0.02, d) + 0.5*front));
 }`;
 const FS = `precision mediump float; varying vec4 vC; void main(){ gl_FragColor = vC; }`;
 function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
 const prog = gl.createProgram();
 gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
 gl.linkProgram(prog); gl.useProgram(prog);
-const loc = {}; for (const n of ['aPos', 'aCol', 'aVec', 'aSF']) loc[n] = gl.getAttribLocation(prog, n);
-const U = {}; for (const n of ['uR', 'uT', 'uF', 'uAsp', 'uPs', 'uAlpha', 'uBias', 'uHair']) U[n] = gl.getUniformLocation(prog, n);
+const loc = {}; for (const n of ['aPos', 'aCol', 'aVec', 'aSF', 'aOrd']) loc[n] = gl.getAttribLocation(prog, n);
+const U = {}; for (const n of ['uR', 'uT', 'uF', 'uAsp', 'uPs', 'uAlpha', 'uBias', 'uHair', 'uRev']) U[n] = gl.getUniformLocation(prog, n);
 
-function buf(arr) { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW); return { b, n: arr.length / 11 }; }
+function buf(arr) { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW); return { b, n: arr.length / 12 }; }
 const B = { pts: buf(PTS), hair: buf(HAIR), conn: buf(CONN) };
 function bind(o) {
-  gl.bindBuffer(gl.ARRAY_BUFFER, o.b); const S = 44;
+  gl.bindBuffer(gl.ARRAY_BUFFER, o.b); const S = 48;
   gl.enableVertexAttribArray(loc.aPos); gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, S, 0);
   gl.enableVertexAttribArray(loc.aCol); gl.vertexAttribPointer(loc.aCol, 3, gl.FLOAT, false, S, 12);
   gl.enableVertexAttribArray(loc.aVec); gl.vertexAttribPointer(loc.aVec, 3, gl.FLOAT, false, S, 24);
   gl.enableVertexAttribArray(loc.aSF); gl.vertexAttribPointer(loc.aSF, 2, gl.FLOAT, false, S, 36);
+  gl.enableVertexAttribArray(loc.aOrd); gl.vertexAttribPointer(loc.aOrd, 1, gl.FLOAT, false, S, 44);
 }
 
 let W, H, DPR;
@@ -438,6 +450,10 @@ addEventListener('resize', resize); resize();
 const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
 addEventListener('pointermove', e => { mouse.tx = e.clientX / W * 2 - 1; mouse.ty = e.clientY / H * 2 - 1; });
 let paused = false, t = 0, last = performance.now();
+// Flowers are drawn in line by line once the intro ends (window.__lilyReveal is called by it)
+const REV_DUR = matchMedia('(prefers-reduced-motion: reduce)').matches ? 2.5 : 9.5;
+let revStart = -1;
+window.__lilyReveal = () => { if (revStart < 0) revStart = t; };
 addEventListener('keydown', e => { if (e.key === ' ') { paused = !paused; e.preventDefault(); } });
 
 function frameLoop(now) {
@@ -456,6 +472,8 @@ function frameLoop(now) {
   gl.uniform1f(U.uF, Math.min(6 / 2.0, 6 * asp / 1.8));
   gl.uniform1f(U.uPs, Math.max(1.6, Math.min(cv.height, cv.width * 1.2) / 900 * 2.5));
   gl.uniform1f(U.uHair, 1.0 + 0.45 * Math.sin(t * 0.55));
+  const rk = revStart < 0 ? 0 : clamp((t - revStart) / REV_DUR);
+  gl.uniform1f(U.uRev, revStart < 0 ? -1 : -0.02 + 1.12 * (rk < 0.5 ? 2 * rk * rk : 1 - Math.pow(-2 * rk + 2, 2) / 2) * 0.35 + 1.12 * rk * 0.65);
 
   gl.disable(gl.BLEND); gl.depthMask(true);
   gl.uniform1f(U.uAlpha, 1); gl.uniform1f(U.uBias, 0);
@@ -491,8 +509,8 @@ requestAnimationFrame(frameLoop);
   });
   // [in, out] per phrase (ms); last has no out
   const T = reduce
-    ? { ph: [[600, 3000], [3600, 6600], [7200, 10400], [11000, null]], leave: 15500 }
-    : { ph: [[1900, 4400], [5000, 7900], [8500, 11700], [12300, null]], leave: 16500 };
+    ? { ph: [[3600, 6000], [6600, 9600], [10200, 13400], [14000, null]], leave: 18500 }
+    : { ph: [[9200, 11700], [12300, 15200], [15800, 19000], [19600, null]], leave: 23800 };
   const timers = [];
   const at = (ms, fn) => timers.push(setTimeout(fn, ms));
   let done = false, raf = 0;
@@ -500,11 +518,12 @@ requestAnimationFrame(frameLoop);
   function finish() {
     if (done) return; done = true; cancelAnimationFrame(raf);
     intro.remove(); removeEventListener('keydown', skip);
-    if (caption) setTimeout(() => caption.classList.add('show'), 1500);
+    if (caption) setTimeout(() => caption.classList.add('show'), reduce ? 1500 : 7000);
   }
   function leave() {
     if (intro.classList.contains('leaving')) return;
     intro.classList.add('leaving');
+    if (window.__lilyReveal) window.__lilyReveal();
     at(reduce ? 900 : 1700, finish);
   }
   function skip() { if (intro.classList.contains("leaving")) return; timers.forEach(clearTimeout); leave(); }
@@ -517,18 +536,50 @@ requestAnimationFrame(frameLoop);
   }
   let startDist = null;
 
-  /* Distance line: two far points, a light travels from one to the other and blooms */
+  /* Map of Ecuador (province borders only): a light travels from Quito (Pichincha) to Loja (Loja) */
+  // Simplified borders, lon/lat × 100. o = national outline, i = borders between provinces.
+  const ECU = {"o":[[-7558,-155,-7556,-155,-7541,-102,-7536,-92,-7528,-98,-7519,-97,-7524,-76,-7524,-64,-7523,-51,-7537,-43,-7554,-15,-7550,-10,-7562,5,-7575,5,-7587,13,-7599,31,-7612,39,-7622,39,-7626,45,-7640,39,-7639,26,-7658,23,-7672,29,-7677,26,-7708,29,-7711,37,-7728,36,-7737,40,-7752,42,-7752,53,-7748,65,-7756,65,-7770,75,-7776,85,-7785,80,-7820,95,-7832,120,-7840,116,-7850,120,-7864,128,-7869,137,-7883,141,-7889,125,-7900,120,-7906,122,-7915,111,-7944,107,-7955,100,-7974,96,-7981,90,-7996,83,-8006,82,-8011,69,-8002,62,-8001,54,-8006,47,-7998,36,-7995,26,-8004,36,-8003,18,-8007,6,-8014,-4,-8030,-18,-8038,-23,-8049,-41,-8044,-56,-8055,-88,-8066,-93,-8083,-96,-8091,-106,-8085,-121,-8074,-135,-8077,-147,-8085,-162,-8081,-169,-8073,-192,-8077,-213,-8093,-222,-8093,-227,-8077,-239,-8067,-241,-8056,-251,-8046,-261,-8029,-273,-8025,-264,-8013,-256,-8007,-246,-7997,-224,-7983,-220,-7983,-239,-7977,-251,-7969,-256,-7978,-268,-7986,-305,-7991,-317,-7996,-320,-7998,-328,-8003,-341,-8023,-345,-8018,-366,-8019,-378,-8013,-389,-8030,-402,-8043,-400,-8048,-409,-8044,-421,-8031,-421,-8044,-439,-8036,-448,-8024,-440,-8017,-430,-8009,-430,-7999,-438,-7991,-439,-7980,-449,-7961,-445,-7951,-451,-7943,-474,-7941,-483,-7926,-497,-7915,-496,-7902,-501,-7898,-490,-7892,-486,-7890,-473,-7883,-464,-7867,-459,-7863,-442,-7865,-436,-7854,-407,-7856,-398,-7849,-392,-7841,-378,-7842,-369,-7837,-353,-7834,-338,-7825,-341,-7819,-336,-7796,-309,-7782,-299,-7722,-279,-7670,-261,-7664,-259,-7605,-216,-7587,-194,-7558,-155],[-8000,-333,-7999,-328,-8003,-321,-8008,-331,-8022,-335,-8020,-341,-8007,-341,-8000,-333],[-7993,-279,-7990,-275,-8004,-267,-8021,-274,-8026,-286,-8025,-303,-8013,-302,-8010,-297,-8015,-288,-8004,-286,-7993,-279],[-7986,-243,-7990,-230,-8001,-242,-7988,-253,-7986,-243]],"i":[[-7670,-261,-7674,-256,-7692,-256,-7699,-251,-7709,-234,-7734,-216,-7763,-204,-7771,-202,-7782,-192,-7792,-166,-7803,-166,-7806,-154,-7818,-145],[-7818,-145,-7812,-133,-7812,-122],[-7812,-122,-7806,-124,-7795,-121,-7789,-124,-7769,-114,-7757,-115,-7741,-108,-7707,-101],[-7707,-101,-7704,-110,-7691,-111,-7687,-106,-7673,-103,-7661,-107,-7651,-106,-7652,-120,-7644,-127,-7633,-130,-7611,-127,-7594,-136,-7589,-134,-7558,-155],[-7756,65,-7766,61,-7781,42,-7781,37],[-7781,37,-7792,40,-7801,48,-7809,49,-7814,62,-7822,74,-7833,83,-7845,89],[-7845,89,-7854,93,-7854,103,-7850,108,-7850,120],[-8013,-389,-7995,-383,-7971,-383,-7961,-375,-7957,-380,-7944,-381,-7937,-364,-7948,-352,-7943,-347,-7946,-334],[-7946,-334,-7930,-337,-7925,-348,-7919,-345,-7910,-363],[-7910,-363,-7919,-373,-7913,-388,-7916,-411,-7911,-419,-7911,-442,-7921,-451,-7928,-448,-7933,-462,-7943,-474],[-7910,-363,-7903,-339,-7895,-334],[-7895,-334,-7882,-355,-7868,-358,-7863,-353,-7837,-353],[-7986,-305,-7976,-307],[-7976,-307,-7959,-316,-7965,-332,-7946,-334],[-7845,89,-7846,79,-7853,77,-7843,61,-7845,55,-7856,51,-7865,39,-7879,42,-7896,37,-7904,31,-7916,36,-7927,32],[-7927,32,-7936,24,-7931,17,-7936,8],[-7936,8,-7949,9,-7957,13],[-7957,13,-7971,19,-7968,25,-7983,33,-7995,26],[-7781,37,-7784,27,-7796,17],[-7796,17,-7809,18,-7818,13,-7830,15,-7841,26,-7848,23,-7872,22,-7884,25,-7894,21,-7901,24,-7907,31,-7927,32],[-7524,-64,-7538,-59,-7545,-54,-7554,-54,-7564,-45,-7574,-41,-7583,-44,-7594,-41,-7595,-56,-7607,-45,-7626,-44,-7637,-52,-7647,-48,-7655,-41,-7660,-43,-7672,-34,-7690,-8,-7705,-11,-7719,-9,-7730,-5],[-7730,-5,-7736,-14,-7745,-13,-7747,-2,-7758,-10,-7777,-7,-7784,3],[-7784,3,-7797,13,-7796,17],[-8081,-169,-8063,-167,-8058,-181,-8051,-192,-8044,-195],[-8044,-195,-8036,-199,-8024,-211,-8024,-231,-8046,-241,-8050,-250,-8056,-251],[-7936,8,-7937,3,-7925,1,-7911,-3,-7903,-12,-7896,-10,-7875,-24,-7883,-34,-7894,-34],[-7894,-34,-7901,-43,-7900,-51,-7909,-55],[-7909,-55,-7913,-54,-7930,-70,-7935,-69,-7936,-54,-7947,-55],[-7947,-55,-7946,-47,-7941,-40,-7941,-19,-7951,-16,-7961,-5,-7963,5,-7957,13],[-7784,3,-7793,-9,-7819,-22,-7819,-28,-7825,-40,-7824,-46,-7834,-66,-7841,-71],[-7841,-71,-7851,-59,-7870,-65,-7873,-58,-7881,-53,-7894,-34],[-7947,-55,-7960,-76,-7961,-86],[-7961,-86,-7974,-90,-7985,-109,-7993,-115,-8019,-143,-8024,-169,-8033,-170,-8043,-180,-8044,-195],[-7976,-307,-7971,-298,-7951,-286,-7954,-276,-7950,-263,-7936,-257],[-7936,-257,-7927,-257,-7923,-270,-7915,-274,-7905,-269,-7891,-284,-7881,-281,-7878,-267,-7872,-269,-7861,-263,-7857,-256],[-7857,-256,-7844,-260,-7844,-265,-7856,-270,-7862,-291,-7870,-311,-7876,-314,-7882,-323,-7893,-328,-7895,-334],[-7936,-257,-7943,-242,-7942,-235,-7927,-240,-7914,-224],[-7914,-224,-7901,-238,-7891,-241,-7880,-238,-7877,-243,-7867,-245,-7857,-255],[-7857,-255,-7857,-256],[-7961,-86,-7951,-85,-7951,-96,-7956,-107,-7961,-107,-7974,-119,-7987,-144,-7987,-154,-7982,-171,-7966,-192,-7952,-188,-7937,-197,-7931,-208,-7919,-213],[-7919,-213,-7913,-219],[-7913,-219,-7914,-224],[-7909,-55,-7915,-72,-7932,-95,-7930,-102,-7933,-112,-7929,-120],[-7929,-120,-7936,-128,-7929,-138,-7933,-146,-7926,-154,-7928,-161,-7923,-174,-7926,-196,-7919,-213],[-7841,-71,-7839,-85,-7841,-99],[-7841,-99,-7847,-108,-7858,-112,-7874,-113,-7888,-119],[-7888,-119,-7899,-121,-7909,-115,-7929,-120],[-7888,-119,-7894,-135,-7888,-147],[-7888,-147,-7890,-159,-7885,-165,-7888,-175,-7901,-178,-7901,-191,-7903,-212,-7913,-219],[-7818,-145,-7836,-152],[-7836,-152,-7849,-143,-7853,-148,-7870,-149,-7877,-144,-7888,-147],[-7841,-99,-7833,-104,-7831,-115,-7822,-114,-7812,-122],[-7836,-152,-7837,-164,-7846,-176,-7840,-185,-7849,-198,-7844,-209,-7851,-214,-7850,-224,-7854,-234,-7847,-242,-7851,-254,-7857,-255],[-7730,-5,-7729,-18,-7725,-31,-7732,-36,-7739,-49,-7744,-52,-7756,-50,-7761,-54,-7749,-70,-7755,-89,-7752,-95,-7721,-81,-7714,-89,-7705,-91,-7707,-101]]};
+  const QUITO = [-78.47, -0.18], LOJA = [-79.20, -4.00];
+  const M = { draw: 600, travel: [3000, 6600], bloom: 6600, fade: 8600, stop: 10600 };
   const cv = document.getElementById('dist');
   const ctx = cv && cv.getContext('2d');
   if (ctx) {
-    let W = 0, H = 0, dpr = 1;
+    let W = 0, H = 0, dpr = 1, proj = null, lines = null;
+    const toPolys = arr => arr.map(r => { const p = []; for (let j = 0; j < r.length; j += 2) p.push([r[j] / 100, r[j + 1] / 100]); return p; });
+    const OUT = toPolys(ECU.o), INN = toPolys(ECU.i);
     const size = () => {
       dpr = Math.min(devicePixelRatio || 1, 2);
       W = innerWidth; H = innerHeight;
       cv.width = W * dpr; cv.height = H * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const lon0 = -81.0, lon1 = -75.1, lat0 = 1.5, lat1 = -5.1;
+      const sc = Math.min(W * .84 / (lon1 - lon0), H * .74 / (lat0 - lat1));
+      const ox = (W - (lon1 - lon0) * sc) / 2, oy = (H - (lat0 - lat1) * sc) / 2 - H * .02;
+      proj = ([lo, la]) => [ox + (lo - lon0) * sc, oy + (lat0 - la) * sc];
+      const mk = (polys, closed) => polys.map(p => {
+        const pts = p.map(proj); if (closed) pts.push(pts[0]);
+        const cum = [0]; for (let k = 1; k < pts.length; k++) cum.push(cum[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]));
+        return { pts, cum, len: cum[cum.length - 1] };
+      });
+      lines = { out: mk(OUT, true), inn: mk(INN, false) };
+      // order inner borders from north to south so they appear like a sweep
+      lines.inn.forEach(l => { l.y = Math.min(...l.pts.map(p => p[1])); });
+      const ys = lines.inn.map(l => l.y), y0 = Math.min(...ys), y1 = Math.max(...ys);
+      lines.inn.forEach(l => { l.d = (l.y - y0) / (y1 - y0 || 1); });
     };
     size(); addEventListener('resize', size);
+    // partial polyline up to fraction f of its length
+    const partial = (l, f) => {
+      if (f <= 0) return;
+      const target = l.len * Math.min(1, f);
+      ctx.moveTo(l.pts[0][0], l.pts[0][1]);
+      for (let k = 1; k < l.pts.length; k++) {
+        if (l.cum[k] <= target) { ctx.lineTo(l.pts[k][0], l.pts[k][1]); continue; }
+        const r = (target - l.cum[k - 1]) / (l.cum[k] - l.cum[k - 1] || 1);
+        ctx.lineTo(l.pts[k - 1][0] + (l.pts[k][0] - l.pts[k - 1][0]) * r, l.pts[k - 1][1] + (l.pts[k][1] - l.pts[k - 1][1]) * r);
+        break;
+      }
+    };
     const bez = (a, c, b, t) => { const u = 1 - t; return u * u * a + 2 * u * t * c + t * t * b; };
     const glowDot = (x, y, r, a) => {
       const g = ctx.createRadialGradient(x, y, 0, x, y, r);
@@ -538,45 +589,71 @@ requestAnimationFrame(frameLoop);
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill();
     };
     const ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    const prog = (ms, a, b) => Math.min(1, Math.max(0, (ms - a) / (b - a)));
+    const label = (txt, sub, x, y, a, right) => {
+      if (a <= 0) return;
+      const fs = Math.max(15, Math.min(22, W * .045));
+      ctx.textAlign = right ? 'left' : 'right'; ctx.textBaseline = 'middle';
+      const dx = right ? fs * .9 : -fs * .9;
+      ctx.shadowColor = 'rgba(240,150,175,.8)'; ctx.shadowBlur = 12;
+      ctx.fillStyle = 'rgba(246,233,230,' + a + ')';
+      ctx.font = 'italic 400 ' + fs + 'px "Cormorant Garamond", Palatino, Georgia, serif';
+      ctx.fillText(txt, x + dx, y - fs * .35);
+      ctx.fillStyle = 'rgba(246,233,230,' + a * .6 + ')';
+      ctx.font = 'italic 300 ' + fs * .72 + 'px "Cormorant Garamond", Palatino, Georgia, serif';
+      ctx.fillText(sub, x + dx, y + fs * .55);
+      ctx.shadowBlur = 0;
+    };
     const draw = (ms) => {
       ctx.clearRect(0, 0, W, H);
-      const ax = W * .09, ay = H * .72, bx = W * .91, by = H * .30, cx = W * .5, cy = H * .42;
-      const k = 1 + Math.min(W, 500) / 500; // slightly larger dots on wider screens
-      const appear = Math.min(1, ms / 500);
-      const tr = ease(Math.min(1, Math.max(0, (ms - 400) / 1300)));
-      // faint full path hint
-      ctx.lineCap = 'round';
-      // lit trail up to the head
-      const N = 60;
-      for (let i = 0; i < N; i++) {
-        const t0 = tr * i / N, t1 = tr * (i + 1) / N;
-        const f = (i + 1) / N;
-        ctx.strokeStyle = 'rgba(244,170,190,' + (.55 * f * f * appear) + ')';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(bez(ax, cx, bx, t0), bez(ay, cy, by, t0));
-        ctx.lineTo(bez(ax, cx, bx, t1), bez(ay, cy, by, t1));
-        ctx.stroke();
+      const k = 1 + Math.min(W, 500) / 500;
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      // 1) national outline traces itself
+      const fo = ease(prog(ms, 0, M.draw + 1600));
+      const fill = prog(ms, M.draw + 900, M.draw + 2200);
+      if (fill > 0) {
+        ctx.beginPath(); lines.out.forEach(l => partial(l, 1));
+        ctx.fillStyle = 'rgba(232,150,170,' + .07 * fill + ')'; ctx.fill();
       }
-      glowDot(ax, ay, 14 * k, .9 * appear);
-      const hx = bez(ax, cx, bx, tr), hy = bez(ay, cy, by, tr);
-      if (tr > 0 && tr < 1) glowDot(hx, hy, 10 * k, 1);
-      const arrive = Math.max(0, (ms - 1700) / 900); // 0..1 bloom
-      glowDot(bx, by, 14 * k, .9 * appear);
+      ctx.shadowColor = 'rgba(240,150,175,.7)'; ctx.shadowBlur = 8;
+      ctx.beginPath(); lines.out.forEach(l => partial(l, fo));
+      ctx.strokeStyle = 'rgba(244,170,190,.75)'; ctx.lineWidth = 1.3; ctx.stroke();
+      ctx.shadowBlur = 0;
+      // 2) province borders appear one after another, north to south
+      ctx.beginPath();
+      lines.inn.forEach(l => partial(l, ease(prog(ms, M.draw + 500 + l.d * 1400, M.draw + 1300 + l.d * 1400))));
+      ctx.strokeStyle = 'rgba(244,170,190,.30)'; ctx.lineWidth = .8; ctx.stroke();
+      // 3) Quito → Loja
+      const [qx, qy] = proj(QUITO), [lx, ly] = proj(LOJA);
+      const mx = (qx + lx) / 2, my = (qy + ly) / 2, dx = lx - qx, dy = ly - qy, dl = Math.hypot(dx, dy);
+      const cx = mx + dy / dl * dl * .22, cy = my - dx / dl * dl * .22;   // gentle westward arc
+      const appear = prog(ms, M.travel[0] - 900, M.travel[0] - 200);
+      const tr = ease(prog(ms, M.travel[0], M.travel[1]));
+      const N = 80;
+      for (let i = 0; i < N; i++) {
+        const t0 = tr * i / N, t1 = tr * (i + 1) / N, f = (i + 1) / N;
+        ctx.strokeStyle = 'rgba(255,190,205,' + (.8 * f * f) + ')'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(bez(qx, cx, lx, t0), bez(qy, cy, ly, t0)); ctx.lineTo(bez(qx, cx, lx, t1), bez(qy, cy, ly, t1)); ctx.stroke();
+      }
+      glowDot(qx, qy, 12 * k, .95 * appear);
+      label('Quito', 'Pichincha', qx, qy, appear, true);
+      if (tr > 0 && tr < 1) glowDot(bez(qx, cx, lx, tr), bez(qy, cy, ly, tr), 10 * k, 1);
+      glowDot(lx, ly, 12 * k, .95 * appear * (.45 + .55 * prog(ms, M.bloom - 300, M.bloom)));
+      label('Loja', 'Loja', lx, ly, prog(ms, M.bloom - 200, M.bloom + 700), false);
+      const arrive = prog(ms, M.bloom, M.bloom + 1100);
       if (arrive > 0 && arrive < 1) {
         const e = 1 - Math.pow(1 - arrive, 3);
-        glowDot(bx, by, (14 + 70 * e) * k, .85 * (1 - arrive));
-        ctx.strokeStyle = 'rgba(244,170,190,' + (.6 * (1 - arrive)) + ')';
-        ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.arc(bx, by, (8 + 46 * e) * k, 0, 6.2832); ctx.stroke();
+        glowDot(lx, ly, (14 + 70 * e) * k, .85 * (1 - arrive));
+        ctx.strokeStyle = 'rgba(244,170,190,' + (.6 * (1 - arrive)) + ')'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(lx, ly, (8 + 46 * e) * k, 0, 6.2832); ctx.stroke();
       }
     };
     startDist = function () {
     if (reduce) {
       cv.style.opacity = 0; cv.style.transition = 'opacity .8s ease';
-      draw(5000);
+      draw(M.bloom + 2000);
       requestAnimationFrame(() => requestAnimationFrame(() => { cv.style.opacity = 1; }));
-      at(T.ph[0][1] - 600, () => { cv.style.opacity = 0; });
+      at(T.ph[0][0] - 900, () => { cv.style.opacity = 0; });
     } else {
       const t0 = performance.now();
       const loop = (now) => {
@@ -585,8 +662,8 @@ requestAnimationFrame(frameLoop);
         raf = requestAnimationFrame(loop);
       };
       raf = requestAnimationFrame(loop);
-      at(2900, () => { cv.classList.add('gone'); });
-      at(4800, () => { cancelAnimationFrame(raf); });
+      at(M.fade, () => { cv.classList.add('gone'); });
+      at(M.stop, () => { cancelAnimationFrame(raf); });
     }
     };
   }
