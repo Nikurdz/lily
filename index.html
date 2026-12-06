@@ -57,9 +57,77 @@
     #intro .hint{animation-duration:.8s}
   }
 </style>
+<style>
+  /* ===== Start gate + music button ===== */
+  #intro:not(.go) .glow,#intro:not(.go) .hint{animation:none;opacity:0}
+  #gate{position:fixed;inset:0;z-index:200;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    box-sizing:border-box;padding:6vh 7vw;opacity:1;transition:opacity 1.3s ease;
+    font-family:"Cormorant Garamond","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;color:#f6e9e6}
+  #gate.leaving{opacity:0;pointer-events:none}
+  #gate::before{content:"";position:absolute;left:50%;top:46%;width:min(110vw,860px);height:min(80vh,620px);transform:translate(-50%,-50%);
+    background:radial-gradient(closest-side,rgba(232,150,170,.20),rgba(232,150,170,.06) 55%,transparent 80%);filter:blur(10px);
+    animation:gateBreath 6s ease-in-out infinite;pointer-events:none}
+  @keyframes gateBreath{0%,100%{opacity:.55;transform:translate(-50%,-50%) scale(.92)}50%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}}
+  #start{position:relative;display:flex;flex-direction:column;align-items:center;gap:clamp(1.4rem,4vh,2.2rem);margin:0;padding:1.2rem 1.6rem;
+    background:none;border:0;color:inherit;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+  #start:focus-visible{outline:1px solid rgba(246,233,230,.6);outline-offset:8px;border-radius:1rem}
+  #start .orb{position:relative;width:clamp(5.2rem,24vw,7.5rem);aspect-ratio:1;border-radius:50%;
+    background:radial-gradient(circle at 50% 50%,#fff1f1 0,#f4b2c2 14%,rgba(240,140,168,.55) 38%,rgba(240,140,168,.12) 66%,transparent 72%);
+    box-shadow:0 0 40px rgba(240,150,175,.45),0 0 90px rgba(240,130,165,.25);animation:orbPulse 3.4s ease-in-out infinite;
+    transition:transform 1.2s cubic-bezier(.2,.7,.2,1),filter 1.2s ease}
+  #start .orb::before,#start .orb::after{content:"";position:absolute;inset:0;border-radius:50%;border:1px solid rgba(244,170,190,.55);
+    animation:orbRing 3.4s ease-out infinite}
+  #start .orb::after{animation-delay:1.7s}
+  @keyframes orbPulse{0%,100%{transform:scale(.94)}50%{transform:scale(1.06)}}
+  @keyframes orbRing{0%{transform:scale(.9);opacity:.8}100%{transform:scale(2.1);opacity:0}}
+  #start:hover .orb{filter:brightness(1.12)}
+  #start:active .orb{transform:scale(.9)}
+  #gate.leaving .orb{transform:scale(2.4);filter:brightness(1.3)}
+  #start .label{font-style:italic;font-weight:400;font-size:clamp(1.9rem,8vw,3rem);letter-spacing:.03em;line-height:1.1;
+    text-shadow:0 0 30px rgba(240,150,175,.75),0 0 60px rgba(240,130,165,.35),0 0 2px rgba(255,235,235,.5)}
+  #start .sub{margin-top:-.9rem;font-style:italic;font-weight:300;font-size:clamp(1rem,3.4vw,1.2rem);letter-spacing:.08em;color:rgba(246,233,230,.7);
+    text-shadow:0 0 14px rgba(240,150,175,.5)}
+  #gate .sound{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + max(4vh,22px));display:flex;align-items:center;justify-content:center;gap:.55rem;
+    font-style:italic;font-weight:300;font-size:clamp(.95rem,3.2vw,1.1rem);letter-spacing:.06em;color:rgba(246,233,230,.55);pointer-events:none}
+  #gate .sound svg{width:1.15em;height:1.15em;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+  #music{position:fixed;z-index:300;top:calc(env(safe-area-inset-top,0px) + 14px);right:calc(env(safe-area-inset-right,0px) + 14px);
+    width:44px;height:44px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    background:rgba(0,0,0,.35);border:1px solid rgba(244,170,190,.35);color:rgba(246,233,230,.85);cursor:pointer;
+    box-shadow:0 0 18px rgba(240,150,175,.28);-webkit-tap-highlight-color:transparent;touch-action:manipulation;
+    opacity:0;pointer-events:none;transition:opacity 1.6s ease,box-shadow .4s ease,color .4s ease}
+  #music.show{opacity:.85;pointer-events:auto}
+  #music.show:hover,#music:focus-visible{opacity:1;box-shadow:0 0 26px rgba(240,150,175,.5);outline:none}
+  #music svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 4px rgba(240,150,175,.6))}
+  #music .off{display:none}
+  #music.muted .on{display:none}
+  #music.muted .off{display:block}
+  #music.muted{color:rgba(246,233,230,.55)}
+  #yt{position:fixed;right:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden}
+  @media (prefers-reduced-motion:reduce){
+    #gate{transition-duration:.6s}
+    #gate::before{animation:none;opacity:.8}
+    #start .orb{animation:none}
+    #start .orb::before,#start .orb::after{animation:none;opacity:0}
+    #gate.leaving .orb{transform:none}
+    #music{transition-duration:.6s}
+  }
+</style>
 </head>
 <body>
 <canvas id="gl"></canvas>
+<div id="gate">
+  <button id="start" type="button" aria-label="Toca para comenzar">
+    <span class="orb" aria-hidden="true"></span>
+    <span class="label">Ábreme</span>
+    <span class="sub">toca para comenzar</span>
+  </button>
+  <div class="sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg><span>con sonido, por favor</span></div>
+</div>
+<button id="music" type="button" aria-label="Silenciar música" aria-pressed="false">
+  <svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18 6.5a8 8 0 0 1 0 11"/></svg>
+  <svg class="off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
+</button>
+<div id="yt" aria-hidden="true"><div id="ytp"></div></div>
 <div id="intro" role="dialog" aria-label="Mensaje de dedicatoria" tabindex="0">
   <div class="glow" aria-hidden="true"></div>
   <canvas id="dist" aria-hidden="true"></canvas>
@@ -440,11 +508,14 @@ requestAnimationFrame(frameLoop);
     at(reduce ? 900 : 1700, finish);
   }
   function skip() { if (intro.classList.contains("leaving")) return; timers.forEach(clearTimeout); leave(); }
-  T.ph.forEach(([a, b], i) => {
-    at(a, () => P[i].classList.add('in'));
-    if (b) at(b, () => P[i].classList.add('out'));
-  });
-  at(T.leave, leave);
+  function startTimers() {
+    T.ph.forEach(([a, b], i) => {
+      at(a, () => P[i].classList.add('in'));
+      if (b) at(b, () => P[i].classList.add('out'));
+    });
+    at(T.leave, leave);
+  }
+  let startDist = null;
 
   /* Distance line: two far points, a light travels from one to the other and blooms */
   const cv = document.getElementById('dist');
@@ -500,6 +571,7 @@ requestAnimationFrame(frameLoop);
         ctx.beginPath(); ctx.arc(bx, by, (8 + 46 * e) * k, 0, 6.2832); ctx.stroke();
       }
     };
+    startDist = function () {
     if (reduce) {
       cv.style.opacity = 0; cv.style.transition = 'opacity .8s ease';
       draw(5000);
@@ -516,10 +588,92 @@ requestAnimationFrame(frameLoop);
       at(2900, () => { cv.classList.add('gone'); });
       at(4800, () => { cancelAnimationFrame(raf); });
     }
+    };
   }
-  intro.addEventListener('pointerdown', skip);
-  addEventListener('keydown', skip);
-  intro.focus({ preventScroll: true });
+  /* Called by the start gate; runs the intro from t=0 */
+  window.__introBegin = function () {
+    intro.classList.add('go');
+    startTimers();
+    if (startDist) startDist();
+    setTimeout(() => {
+      intro.addEventListener('pointerdown', skip);
+      addEventListener('keydown', skip);
+      intro.focus({ preventScroll: true });
+    }, 600);
+  };
+})();
+</script>
+<script>
+/* ===== Start gate + YouTube music (independent from lily and intro) ===== */
+(function () {
+  const VID = 'M4qX5wzx-wY';
+  const gate = document.getElementById('gate'), btn = document.getElementById('start'), mus = document.getElementById('music');
+  const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let player = null, ready = false, wantPlay = false, failed = false, started = false, fadeId = 0;
+
+  function fadeIn() {
+    if (!player || !ready) return;
+    clearInterval(fadeId);
+    const t0 = performance.now(), v0 = 4, v1 = 80, dur = 4000;
+    try { player.setVolume(v0); } catch (e) {}
+    fadeId = setInterval(() => {
+      const k = Math.min(1, (performance.now() - t0) / dur);
+      try { player.setVolume(Math.round(v0 + (v1 - v0) * k)); } catch (e) {}
+      if (k >= 1) clearInterval(fadeId);
+    }, 100);
+  }
+  function fail() { failed = true; clearInterval(fadeId); mus.classList.remove('show'); mus.style.display = 'none'; }
+
+  window.onYouTubeIframeAPIReady = function () {
+    try {
+      player = new YT.Player('ytp', {
+        width: 1, height: 1, videoId: VID,
+        playerVars: { autoplay: 0, controls: 0, playsinline: 1, rel: 0, modestbranding: 1, loop: 1, playlist: VID, disablekb: 1, fs: 0, iv_load_policy: 3 },
+        events: {
+          onReady: function () {
+            ready = true;
+            try { player.setVolume(4); } catch (e) {}
+            if (wantPlay && !failed) { try { player.playVideo(); } catch (e) {} fadeIn(); }
+          },
+          onStateChange: function (e) {
+            if (e.data === 0 && !failed) { try { player.seekTo(0); player.playVideo(); } catch (er) {} }
+          },
+          onError: fail
+        }
+      });
+    } catch (e) { fail(); }
+  };
+  const s = document.createElement('script');
+  s.src = 'https://www.youtube.com/iframe_api'; s.async = true; s.onerror = fail;
+  document.head.appendChild(s);
+
+  function start(e) {
+    e.stopPropagation();
+    if (started) return; started = true;
+    // Must happen synchronously inside the user gesture
+    if (player && ready && !failed) {
+      try { player.setVolume(4); player.unMute(); player.playVideo(); } catch (er) {}
+      fadeIn();
+    } else { wantPlay = true; }
+    if (!failed) mus.classList.add('show');
+    gate.classList.add('leaving');
+    if (window.__introBegin) window.__introBegin();
+    setTimeout(() => gate.remove(), reduce ? 700 : 1500);
+  }
+  btn.addEventListener('click', start);
+  ['pointerdown', 'keydown'].forEach(n => btn.addEventListener(n, e => e.stopPropagation()));
+
+  let muted = false;
+  ['pointerdown', 'keydown'].forEach(n => mus.addEventListener(n, e => e.stopPropagation()));
+  mus.addEventListener('click', e => {
+    e.stopPropagation();
+    if (!player || !ready || failed) return;
+    muted = !muted;
+    try { muted ? player.mute() : player.unMute(); } catch (er) {}
+    mus.classList.toggle('muted', muted);
+    mus.setAttribute('aria-pressed', String(muted));
+    mus.setAttribute('aria-label', muted ? 'Activar música' : 'Silenciar música');
+  });
 })();
 </script>
 </body>
